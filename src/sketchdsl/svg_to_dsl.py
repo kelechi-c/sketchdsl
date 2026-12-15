@@ -276,6 +276,7 @@ class _GradSpec:
     c1: str
     c2: str
     direction: str  # "v", "h", "d"
+    opacity: float = 1.0
 
 
 def _collect_gradients(root: etree._Element) -> dict[str, _GradSpec]:
@@ -288,15 +289,21 @@ def _collect_gradients(root: etree._Element) -> dict[str, _GradSpec]:
         if not gid:
             continue
         stops: list[str] = []
+        stop_ops: list[float] = []
         for child in el:
             if _local_tag(child) == "stop":
                 st = _parse_style_dict(child)
-                c, _ = _parse_color(st.get("stop-color") or child.get("stop-color"))
+                c, ca = _parse_color(st.get("stop-color") or child.get("stop-color"))
                 if c:
                     stops.append(c)
+                    so = _float_attr(st.get("stop-opacity") or child.get("stop-opacity"), 1.0)
+                    if ca is not None:
+                        so *= ca
+                    stop_ops.append(_clamp(so, 0.0, 1.0))
         if not stops:
             continue
         c1, c2 = stops[0], stops[-1]
+        grad_op = sum(stop_ops) / len(stop_ops) if stop_ops else 1.0
         direction = "v"
         if tag == "lineargradient":
             x1 = _float_attr(el.get("x1"), 0.0)
@@ -310,7 +317,7 @@ def _collect_gradients(root: etree._Element) -> dict[str, _GradSpec]:
                 direction = "h"
             else:
                 direction = "v"
-        grads[gid] = _GradSpec(c1=c1, c2=c2, direction=direction)
+        grads[gid] = _GradSpec(c1=c1, c2=c2, direction=direction, opacity=grad_op)
     return grads
 
 
@@ -812,7 +819,12 @@ def svg_to_dsl(svg_text: str, config: SVGToDSLConfig | None = None) -> SVGToDSLR
         base_op = _float_attr(style.get("opacity"), 1.0)
         fill_raw = style.get("fill", "#000000")
         fill_tok, fill_grad, fill_alpha = _resolve_paint(fill_raw, grads)
-        fill_op = base_op * _float_attr(style.get("fill-opacity"), 1.0) * (fill_alpha if fill_alpha is not None else 1.0)
+        fill_op = (
+            base_op
+            * _float_attr(style.get("fill-opacity"), 1.0)
+            * (fill_alpha if fill_alpha is not None else 1.0)
+            * (fill_grad.opacity if fill_grad is not None else 1.0)
+        )
 
         stroke_raw = style.get("stroke")
         stroke_col, _, stroke_alpha = _resolve_paint(stroke_raw, grads)
@@ -944,8 +956,21 @@ def svg_to_dsl(svg_text: str, config: SVGToDSLConfig | None = None) -> SVGToDSLR
             g_name = "scene" if group == "__bg__" else group
             for raw_pts, is_closed, has_curves in _parse_path_subpaths(el.get("d") or ""):
                 tpts = [_apply(cur_mat, x, y) for x, y in raw_pts]
-                if fill_tok is not None and (is_closed or len(tpts) >= 3):
-                    _emit_filled_poly(tpts, fill_tok, fill_grad, fill_op, g_name, has_curves)
+                if fill_tok is not None and (is_closed or (not stroke_col and len(tpts) >= 3)):
+                    if (
+                        cfg.detect_background
+                        and bg_line is None
+                        and not prims
+                        and fill_op >= 0.85
+                        and _poly_area(tpts) >= 0.92 * (_CANVAS * _CANVAS)
+                    ):
+                        bg_line = (
+                            f"bg {fill_grad.direction} {fill_grad.c1} {fill_grad.c2}"
+                            if fill_grad is not None
+                            else f"bg solid {fill_tok}"
+                        )
+                    else:
+                        _emit_filled_poly(tpts, fill_tok, fill_grad, fill_op, g_name, has_curves)
                 if stroke_col:
                     sp = tpts + [tpts[0]] if (is_closed and len(tpts) >= 2) else tpts
                     _emit_stroke_path(sp, stroke_col, stroke_w, stroke_op, g_name)
