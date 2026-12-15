@@ -882,7 +882,9 @@ def svg_to_dsl(svg_text: str, config: SVGToDSLConfig | None = None) -> SVGToDSLR
                     )
                 if stroke_col and stroke_op >= cfg.min_opacity:
                     corners = [(rx0, ry0), (rx1, ry0), (rx1, ry1), (rx0, ry1), (rx0, ry0)]
-                    _emit_stroke_path(corners, stroke_col, stroke_w, stroke_op, "scene" if group == "__bg__" else group)
+                    g_name = "scene" if group == "__bg__" else group
+                    for a, b in zip(corners, corners[1:]):
+                        _emit_stroke_path([a, b], stroke_col, stroke_w, stroke_op, g_name)
             else:
                 corners = [
                     _apply(cur_mat, x, y),
@@ -890,10 +892,13 @@ def svg_to_dsl(svg_text: str, config: SVGToDSLConfig | None = None) -> SVGToDSLR
                     _apply(cur_mat, x + w, y + h),
                     _apply(cur_mat, x, y + h),
                 ]
+                g_name = "scene" if group == "__bg__" else group
                 if fill_tok is not None:
-                    _emit_filled_poly(corners, fill_tok, fill_grad, fill_op, "scene" if group == "__bg__" else group, False)
+                    _emit_filled_poly(corners, fill_tok, fill_grad, fill_op, g_name, False)
                 if stroke_col:
-                    _emit_stroke_path(corners + [corners[0]], stroke_col, stroke_w, stroke_op, "scene" if group == "__bg__" else group)
+                    ring = corners + [corners[0]]
+                    for a, b in zip(ring, ring[1:]):
+                        _emit_stroke_path([a, b], stroke_col, stroke_w, stroke_op, g_name)
 
         elif tag in ("circle", "ellipse"):
             cx = _float_attr(el.get("cx"), 0.0)
