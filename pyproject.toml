@@ -1,0 +1,48 @@
+[project]
+name = "sketchdsl"
+version = "0.1.0"
+description = "Compact, deterministic bidirectional DSL <-> SVG compiler & simplifier for VLMs, LLMs, and RL-for-drawing"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Kelechi" }]
+requires-python = ">=3.10"
+keywords = ["svg", "dsl", "vlm", "llm", "reinforcement-learning", "vector-graphics", "sketch"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Multimedia :: Graphics",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "lxml>=5.0",
+]
+
+[project.optional-dependencies]
+render = [
+    "resvg-py>=0.5.0",
+    "numpy>=1.26",
+    "pillow>=10.0",
+]
+dev = [
+    "pytest>=8.0",
+    "scikit-image>=0.24",
+]
+
+[project.urls]
+Homepage = "https://github.com/kelechi-c/sketchdsl"
+Repository = "https://github.com/kelechi-c/sketchdsl"
+Issues = "https://github.com/kelechi-c/sketchdsl/issues"
+
+[project.scripts]
+sketchdsl = "sketchdsl.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.9.0,<0.15.0"]
+build-backend = "uv_build"
